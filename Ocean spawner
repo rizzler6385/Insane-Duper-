@@ -1,0 +1,434 @@
+-- Services that your UI will likely need.
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local PlayerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+-- Load the core spawner library from the source.
+local Spawner
+local success, result = pcall(function()
+	if not workspace:FindFirstChild("PetsPhysical") then
+		Instance.new("Folder", workspace).Name = "PetsPhysical"
+	end
+	Spawner = loadstring(game:HttpGet("https://codeberg.org/GrowAFilipino/GrowAGarden/raw/branch/main/Spawner.lua", true))()
+end)
+
+-- If the library fails to load, stop the script.
+if not success or not Spawner then
+	warn("Spawner Library could not be loaded. Details: " .. tostring(result))
+	return
+end
+
+-- A helper function to safely get data tables from the library.
+local function GetSafeData(fetchFunction)
+	local data = {}
+	local success, result = pcall(fetchFunction)
+	if success and type(result) == "table" then
+		data = result
+		table.sort(data)
+	end
+	return data
+end
+
+-- Fetch the item names. You will use these tables to populate your UI lists.
+local pet_names = GetSafeData(function() return Spawner:GetPets() end)
+local seed_names = GetSafeData(function() return Spawner:GetSeeds() end)
+local egg_names = GetSafeData(function() return Spawner:GetEggs() end)
+
+-- This is where you will write the code for your custom UI.
+local function BuildYourInterface()
+	
+	-- Cleanup previous UI
+	if PlayerGui:FindFirstChild("OceanUI_ScreenGui") then
+		PlayerGui.OceanUI_ScreenGui:Destroy()
+	end
+
+	-- Main UI Colors
+	local theme = {
+		Background = Color3.fromRGB(20, 30, 40),
+		Primary = Color3.fromRGB(0, 100, 150),
+		Secondary = Color3.fromRGB(30, 50, 70),
+		Accent = Color3.fromRGB(0, 180, 255),
+		Text = Color3.fromRGB(220, 240, 255),
+		Placeholder = Color3.fromRGB(150, 160, 170)
+	}
+	
+	-- Create ScreenGui
+	local screenGui = Instance.new("ScreenGui")
+	screenGui.Name = "OceanUI_ScreenGui"
+	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	screenGui.Parent = PlayerGui
+
+	-- Main Window
+	local mainFrame = Instance.new("Frame")
+	mainFrame.Name = "MainFrame"
+	mainFrame.Size = UDim2.new(0, 550, 0, 400)
+	mainFrame.Position = UDim2.new(0.5, -275, 0.5, -200)
+	mainFrame.BackgroundColor3 = theme.Background
+	mainFrame.BorderSizePixel = 0
+	mainFrame.Active = true
+	mainFrame.Draggable = true
+	mainFrame.Parent = screenGui
+
+	local uiCorner = Instance.new("UICorner")
+	uiCorner.CornerRadius = UDim.new(0, 8)
+	uiCorner.Parent = mainFrame
+
+	local uiStroke = Instance.new("UIStroke")
+	uiStroke.Color = theme.Accent
+	uiStroke.Thickness = 1.5
+	uiStroke.Parent = mainFrame
+
+	-- Header
+	local header = Instance.new("Frame")
+	header.Name = "Header"
+	header.Size = UDim2.new(1, 0, 0, 40)
+	header.BackgroundColor3 = theme.Primary
+	header.BorderSizePixel = 0
+	header.Parent = mainFrame
+
+	local headerCorner = Instance.new("UICorner")
+	headerCorner.CornerRadius = UDim.new(0, 8)
+	headerCorner.Parent = header
+
+	local headerTitle = Instance.new("TextLabel")
+	headerTitle.Name = "Title"
+	headerTitle.Size = UDim2.new(1, -10, 1, 0)
+	headerTitle.Position = UDim2.new(0, 5, 0, 0)
+	headerTitle.BackgroundColor3 = theme.Primary
+	headerTitle.BackgroundTransparency = 1
+	headerTitle.Font = Enum.Font.GothamSemibold
+	headerTitle.TextColor3 = theme.Text
+	headerTitle.Text = "Ocean Spawner"
+	headerTitle.TextXAlignment = Enum.TextXAlignment.Left
+	headerTitle.Parent = header
+	
+	-- Tabs Container
+	local tabsContainer = Instance.new("Frame")
+	tabsContainer.Name = "TabsContainer"
+	tabsContainer.Size = UDim2.new(0, 120, 1, -40)
+	tabsContainer.Position = UDim2.new(0, 0, 0, 40)
+	tabsContainer.BackgroundColor3 = theme.Secondary
+	tabsContainer.BorderSizePixel = 0
+	tabsContainer.Parent = mainFrame
+
+	local tabLayout = Instance.new("UIListLayout")
+	tabLayout.Padding = UDim.new(0, 5)
+	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tabLayout.Parent = tabsContainer
+
+	-- Content Container
+	local contentContainer = Instance.new("Frame")
+	contentContainer.Name = "ContentContainer"
+	contentContainer.Size = UDim2.new(1, -120, 1, -40)
+	contentContainer.Position = UDim2.new(0, 120, 0, 40)
+	contentContainer.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	contentContainer.BackgroundTransparency = 1
+	contentContainer.Parent = mainFrame
+	
+	-- Function to create a tab button
+	local function createTab(name, order)
+		local tabButton = Instance.new("TextButton")
+		tabButton.Name = name .. "Tab"
+		tabButton.LayoutOrder = order
+		tabButton.Size = UDim2.new(1, -10, 0, 35)
+		tabButton.Position = UDim2.new(0, 5, 0, 0)
+		tabButton.BackgroundColor3 = theme.Primary
+		tabButton.BorderSizePixel = 0
+		tabButton.Font = Enum.Font.Gotham
+		tabButton.Text = name
+		tabButton.TextColor3 = theme.Text
+		tabButton.Parent = tabsContainer
+
+		local tabCorner = Instance.new("UICorner")
+		tabCorner.CornerRadius = UDim.new(0, 4)
+		tabCorner.Parent = tabButton
+		
+		return tabButton
+	end
+
+	-- Function to create a content frame
+	local function createContentFrame(name)
+		local frame = Instance.new("Frame")
+		frame.Name = name .. "Content"
+		frame.Size = UDim2.new(1, -10, 1, -10)
+		frame.Position = UDim2.new(0, 5, 0, 5)
+		frame.BackgroundTransparency = 1
+		frame.Visible = false
+		frame.Parent = contentContainer
+		
+		local layout = Instance.new("UIListLayout")
+		layout.Padding = UDim.new(0, 10)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = frame
+		
+		return frame
+	end
+	
+	-- Create Tabs and Content Frames
+	local tabs = {}
+	local contents = {}
+	local tabNames = {"Pets", "Seeds", "Misc"}
+
+	for i, name in ipairs(tabNames) do
+		tabs[name] = createTab(name, i)
+		contents[name] = createContentFrame(name)
+	end
+	
+	-- Tab Switching Logic
+	local function switchTab(name)
+		for contentName, contentFrame in pairs(contents) do
+			contentFrame.Visible = (contentName == name)
+		end
+		for tabName, tabButton in pairs(tabs) do
+			tabButton.BackgroundColor3 = (tabName == name) and theme.Accent or theme.Primary
+		end
+	end
+
+	for name, button in pairs(tabs) do
+		button.MouseButton1Click:Connect(function()
+			switchTab(name)
+		end)
+	end
+
+	--- PETS TAB CONTENT ---
+	local petContent = contents["Pets"]
+	
+	-- Pet Spawner Title
+	local petTitle = Instance.new("TextLabel")
+	petTitle.Size = UDim2.new(1, 0, 0, 20)
+	petTitle.Text = "Pet Spawner"
+	petTitle.Font = Enum.Font.GothamBold
+	petTitle.TextColor3 = theme.Text
+	petTitle.BackgroundTransparency = 1
+	petTitle.TextXAlignment = Enum.TextXAlignment.Left
+	petTitle.Parent = petContent
+
+	-- List of Pets
+	local petList = Instance.new("ScrollingFrame")
+	petList.Size = UDim2.new(1, 0, 0, 150)
+	petList.BackgroundColor3 = theme.Secondary
+	petList.BorderSizePixel = 0
+	petList.CanvasSize = UDim2.new(0,0,0,0)
+	petList.ScrollBarImageColor3 = theme.Accent
+	petList.ScrollBarThickness = 6
+	petList.Parent = petContent
+
+	local petListLayout = Instance.new("UIListLayout")
+	petListLayout.Padding = UDim.new(0, 2)
+	petListLayout.SortOrder = Enum.SortOrder.Name
+	petListLayout.Parent = petList
+	
+	local petListCorner = Instance.new("UICorner")
+	petListCorner.CornerRadius = UDim.new(0, 4)
+	petListCorner.Parent = petList
+
+	-- Input fields
+	local selectedPetBox = Instance.new("TextBox")
+	selectedPetBox.Size = UDim2.new(1, 0, 0, 30)
+	selectedPetBox.BackgroundColor3 = theme.Secondary
+	selectedPetBox.BorderSizePixel = 0
+	selectedPetBox.Font = Enum.Font.Gotham
+	selectedPetBox.PlaceholderText = "Select a Pet from the list..."
+	selectedPetBox.PlaceholderColor3 = theme.Placeholder
+	selectedPetBox.TextColor3 = theme.Text
+	selectedPetBox.ClearTextOnFocus = false
+	selectedPetBox.Parent = petContent
+	local selectedPetBoxCorner = Instance.new("UICorner")
+	selectedPetBoxCorner.CornerRadius = UDim.new(0, 4)
+	selectedPetBoxCorner.Parent = selectedPetBox
+
+	local optionsFrame = Instance.new("Frame")
+	optionsFrame.Size = UDim2.new(1, 0, 0, 30)
+	optionsFrame.BackgroundTransparency = 1
+	optionsFrame.Parent = petContent
+	local optionsLayout = Instance.new("UIGridLayout")
+	optionsLayout.CellPadding = UDim2.new(0, 5, 0, 0)
+	optionsLayout.CellSize = UDim2.new(0.33, -5, 1, 0)
+	optionsLayout.Parent = optionsFrame
+	
+	local amountBox = Instance.new("TextBox")
+	amountBox.BackgroundColor3 = theme.Secondary
+	amountBox.BorderSizePixel = 0
+	amountBox.Font = Enum.Font.Gotham
+	amountBox.PlaceholderText = "Amount"
+	amountBox.PlaceholderColor3 = theme.Placeholder
+	amountBox.Text = "1"
+	amountBox.TextColor3 = theme.Text
+	amountBox.NumbersOnly = true
+	amountBox.Parent = optionsFrame
+	local amountCorner = Instance.new("UICorner")
+	amountCorner.CornerRadius = UDim.new(0, 4)
+	amountCorner.Parent = amountBox
+	
+	local kgBox = Instance.new("TextBox")
+	kgBox.BackgroundColor3 = theme.Secondary
+	kgBox.BorderSizePixel = 0
+	kgBox.Font = Enum.Font.Gotham
+	kgBox.PlaceholderText = "Kg"
+	kgBox.PlaceholderColor3 = theme.Placeholder
+	kgBox.Text = "1"
+	kgBox.TextColor3 = theme.Text
+	kgBox.NumbersOnly = true
+	kgBox.Parent = optionsFrame
+	local kgCorner = Instance.new("UICorner")
+	kgCorner.CornerRadius = UDim.new(0, 4)
+	kgCorner.Parent = kgBox
+	
+	local ageBox = Instance.new("TextBox")
+	ageBox.BackgroundColor3 = theme.Secondary
+	ageBox.BorderSizePixel = 0
+	ageBox.Font = Enum.Font.Gotham
+	ageBox.PlaceholderText = "Age"
+	ageBox.PlaceholderColor3 = theme.Placeholder
+	ageBox.Text = "1"
+	ageBox.TextColor3 = theme.Text
+	ageBox.NumbersOnly = true
+	ageBox.Parent = optionsFrame
+	local ageCorner = Instance.new("UICorner")
+	ageCorner.CornerRadius = UDim.new(0, 4)
+	ageCorner.Parent = ageBox
+	
+	-- Spawn Button
+	local spawnPetButton = Instance.new("TextButton")
+	spawnPetButton.Size = UDim2.new(1, 0, 0, 40)
+	spawnPetButton.BackgroundColor3 = theme.Accent
+	spawnPetButton.BorderSizePixel = 0
+	spawnPetButton.Font = Enum.Font.GothamBold
+	spawnPetButton.Text = "SPAWN PET"
+	spawnPetButton.TextColor3 = theme.Background
+	spawnPetButton.Parent = petContent
+	local spawnCorner = Instance.new("UICorner")
+	spawnCorner.CornerRadius = UDim.new(0, 6)
+	spawnCorner.Parent = spawnPetButton
+
+	-- Populate pet list
+	for _, petName in ipairs(pet_names) do
+		local petButton = Instance.new("TextButton")
+		petButton.Name = petName
+		petButton.Size = UDim2.new(1, 0, 0, 25)
+		petButton.BackgroundColor3 = theme.Secondary
+		petButton.BackgroundTransparency = 1
+		petButton.Font = Enum.Font.Gotham
+		petButton.Text = petName
+		petButton.TextColor3 = theme.Text
+		petButton.TextXAlignment = Enum.TextXAlignment.Left
+		petButton.Parent = petList
+
+		petButton.MouseButton1Click:Connect(function()
+			selectedPetBox.Text = petName
+		end)
+	end
+	
+	-- Handle Spawn Pet
+	spawnPetButton.MouseButton1Click:Connect(function()
+		local petName = selectedPetBox.Text
+		if petName == "" then return end
+		
+		local numAmount = tonumber(amountBox.Text) or 1
+		local numKg = tonumber(kgBox.Text) or 1
+		local numAge = tonumber(ageBox.Text) or 1
+		
+		for i = 1, numAmount do
+			Spawner.SpawnPet(petName, numKg, numAge)
+			task.wait() 
+		end
+	end)
+	
+	--- SEEDS TAB CONTENT ---
+	local seedContent = contents["Seeds"]
+	
+	local seedTitle = Instance.new("TextLabel")
+	seedTitle.Size = UDim2.new(1, 0, 0, 20)
+	seedTitle.Text = "Seed Planter"
+	seedTitle.Font = Enum.Font.GothamBold
+	seedTitle.TextColor3 = theme.Text
+	seedTitle.BackgroundTransparency = 1
+	seedTitle.TextXAlignment = Enum.TextXAlignment.Left
+	seedTitle.Parent = seedContent
+
+	local seedList = Instance.new("ScrollingFrame")
+	seedList.Size = UDim2.new(1, 0, 1, -30)
+	seedList.BackgroundColor3 = theme.Secondary
+	seedList.BorderSizePixel = 0
+	seedList.CanvasSize = UDim2.new(0,0,0,0)
+	seedList.ScrollBarImageColor3 = theme.Accent
+	seedList.ScrollBarThickness = 6
+	seedList.Parent = seedContent
+	
+	local seedListLayout = Instance.new("UIListLayout")
+	seedListLayout.Padding = UDim.new(0, 5)
+	seedListLayout.SortOrder = Enum.SortOrder.Name
+	seedListLayout.Parent = seedList
+	
+	local seedListCorner = Instance.new("UICorner")
+	seedListCorner.CornerRadius = UDim.new(0, 4)
+	seedListCorner.Parent = seedList
+
+	-- Populate seed list
+	for _, seedName in ipairs(seed_names) do
+		local seedButton = Instance.new("TextButton")
+		seedButton.Name = seedName
+		seedButton.Size = UDim2.new(1, 0, 0, 35)
+		seedButton.BackgroundColor3 = theme.Primary
+		seedButton.BorderSizePixel = 0
+		seedButton.Font = Enum.Font.Gotham
+		seedButton.Text = "Plant " .. seedName
+		seedButton.TextColor3 = theme.Text
+		seedButton.Parent = seedList
+		
+		local seedBtnCorner = Instance.new("UICorner")
+		seedBtnCorner.CornerRadius = UDim.new(0, 4)
+		seedBtnCorner.Parent = seedButton
+
+		seedButton.MouseButton1Click:Connect(function()
+			if Spawner.PlaceSeed then
+				Spawner.PlaceSeed(seedName)
+			end
+		end)
+	end
+
+	--- MISC TAB CONTENT ---
+	local miscContent = contents["Misc"]
+	
+	local miscTitle = Instance.new("TextLabel")
+	miscTitle.Size = UDim2.new(1, 0, 0, 20)
+	miscTitle.Text = "Utilities"
+	miscTitle.Font = Enum.Font.GothamBold
+	miscTitle.TextColor3 = theme.Text
+	miscTitle.BackgroundTransparency = 1
+	miscTitle.TextXAlignment = Enum.TextXAlignment.Left
+	miscTitle.Parent = miscContent
+	
+	local dupeButton = Instance.new("TextButton")
+	dupeButton.Size = UDim2.new(1, 0, 0, 40)
+	dupeButton.BackgroundColor3 = theme.Accent
+	dupeButton.BorderSizePixel = 0
+	dupeButton.Font = Enum.Font.GothamBold
+	dupeButton.Text = "DUPLICATE EQUIPPED TOOL"
+	dupeButton.TextColor3 = theme.Background
+	dupeButton.Parent = miscContent
+	local dupeBtnCorner = Instance.new("UICorner")
+	dupeBtnCorner.CornerRadius = UDim.new(0, 6)
+	dupeBtnCorner.Parent = dupeButton
+	
+	dupeButton.MouseButton1Click:Connect(function()
+		local player = Players.LocalPlayer
+		local character = player.Character
+		if not character then return end
+		
+		local heldTool = character:FindFirstChildOfClass("Tool")
+		if heldTool then
+			heldTool:Clone().Parent = player:FindFirstChildOfClass("Backpack")
+		else
+			warn("No tool equipped to duplicate.")
+		end
+	end)
+
+	-- Set initial state
+	switchTab("Pets")
+	print("Ocean UI Loaded. Enjoy the waters.")
+end
+
+-- Run the function to start building your UI.
+BuildYourInterface()
